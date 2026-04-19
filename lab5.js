@@ -61,3 +61,60 @@ async function asyncMapAwait(array, iteratee) {
   }
   return results;
 }
+
+function asyncMapAbortable(array, iteratee, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+
+    const results = new Array(array.length);
+    let completed = 0;
+
+    if (array.length === 0) {
+      resolve([]);
+      return;
+    }
+
+    signal?.addEventListener("abort", () => {
+      reject(new DOMException("Aborted", "AbortError"));
+    });
+
+    array.forEach((item, index) => {
+      if (signal?.aborted) return;
+
+      iteratee(item, index, signal)
+        .then(result => {
+          if (signal?.aborted) return;
+          results[index] = result;
+          completed++;
+          if (completed === array.length) {
+            resolve(results);
+          }
+        })
+        .catch(reject);
+    });
+  });
+}
+
+asyncMapCallback([1, 2, 3], (item, index, cb) => {
+  setTimeout(() => cb(null, item * 2), 100);
+}, (err, results) => {
+  console.log(results);
+});
+
+asyncMapPromise([1, 2, 3], (item) => {
+  return new Promise(resolve => setTimeout(() => resolve(item * 2), 100));
+}).then(results => console.log(results));
+
+asyncMapAwait([1, 2, 3], (item) => {
+  return new Promise(resolve => setTimeout(() => resolve(item * 2), 100));
+}).then(results => console.log(results));
+
+const controller = new AbortController();
+asyncMapAbortable([1, 2, 3], (item) => {
+  return new Promise(resolve => setTimeout(() => resolve(item * 2), 100));
+}, controller.signal).then(results => console.log(results)).catch(err => console.log(err.message));
+
+controller.abort();

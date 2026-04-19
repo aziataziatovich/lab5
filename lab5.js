@@ -51,3 +51,13 @@ function asyncMapPromise(array, iteratee) {
     });
   });
 }
+
+
+async function asyncMapAwait(array, iteratee) {
+  const results = [];
+  for (let i = 0; i < array.length; i++) {
+    const result = await iteratee(array[i], i);
+    results.push(result);
+  }
+  return results;
+}
